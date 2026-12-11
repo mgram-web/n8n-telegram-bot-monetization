@@ -89,6 +89,54 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
+        480,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "db16b0ec-1d08-5a64-a845-4e3a7d3d7cb9",
+              "name": "gate_text",
+              "type": "string",
+              "value": "To continue, join our sponsors below, then tap ✅ Check."
+            },
+            {
+              "id": "419226be-5e96-5298-a497-09c711ce08fd",
+              "name": "check_button",
+              "type": "string",
+              "value": "✅ Check"
+            },
+            {
+              "id": "615db830-e93b-57e9-a2e1-08beeaa82a4b",
+              "name": "done_text",
+              "type": "string",
+              "value": "Thanks! Access is open, send your request again."
+            },
+            {
+              "id": "063cb94c-179d-537a-85e7-aa3240064e0f",
+              "name": "not_done_alert",
+              "type": "string",
+              "value": "Not all tasks are done yet. Join every sponsor, then tap Check."
+            },
+            {
+              "id": "af0220d7-0198-58ae-a2a6-c8b73d5c5332",
+              "name": "max_tasks",
+              "type": "number",
+              "value": 3
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "340b288b-7583-5cf1-9902-dc9fe37ffdc4",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
         240,
         320
       ]
@@ -101,7 +149,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ user_id: $json.message.from.id, language_code: $json.message.from.language_code, first_name: $json.message.from.first_name, username: $json.message.from.username, is_premium: $json.message.from.is_premium === true, limit: 3 }) }}",
+        "jsonBody": "={{ JSON.stringify({ user_id: $json.message.from.id, language_code: $json.message.from.language_code, first_name: $json.message.from.first_name, username: $json.message.from.username, is_premium: $json.message.from.is_premium === true, limit: Math.min(3, Number($('Settings').item.json.max_tasks) || 3) }) }}",
         "options": {
           "timeout": 5000
         }
@@ -111,7 +159,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        500,
+        740,
         600
       ],
       "credentials": {
@@ -125,14 +173,14 @@
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "// MGRAM answers {ok, data: {skip, tasks: [{id, button_text, link, status}]}}.\n// skip === true (or an API error) means: no tasks for this user, let them through.\nconst data = $json.data || {};\nconst tasks = data.skip === false\n  ? (data.tasks || []).filter(t => t.status !== 'completed' && t.link).slice(0, 3)\n  : [];\nreturn { json: { count: tasks.length, tasks } };\n"
+        "jsCode": "// MGRAM answers {ok, data: {skip, tasks: [{id, button_text, link, status}]}}.\n// skip === true (or an API error) means: no tasks for this user, let them through.\nconst data = $json.data || {};\nconst tasks = data.skip === false\n  ? (data.tasks || []).filter(t => t.status !== 'completed' && t.link).slice(0, Math.min(3, Number($('Settings').item.json.max_tasks) || 3))\n  : [];\nreturn { json: { count: tasks.length, tasks } };\n"
       },
       "id": "7c1cf231-4dc4-5b79-877e-759e535476fb",
       "name": "Pending tasks",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        740,
+        980,
         600
       ]
     },
@@ -224,14 +272,14 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        980,
+        1220,
         600
       ]
     },
     {
       "parameters": {
         "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
-        "text": "To continue, join our sponsors below, then tap ✅ Check.",
+        "text": "={{ $('Settings').item.json.gate_text }}",
         "additionalFields": {
           "appendAttribution": false
         },
@@ -270,7 +318,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1260,
+        1500,
         380
       ],
       "credentials": {
@@ -283,7 +331,7 @@
     {
       "parameters": {
         "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
-        "text": "To continue, join our sponsors below, then tap ✅ Check.",
+        "text": "={{ $('Settings').item.json.gate_text }}",
         "additionalFields": {
           "appendAttribution": false
         },
@@ -334,7 +382,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1260,
+        1500,
         580
       ],
       "credentials": {
@@ -347,7 +395,7 @@
     {
       "parameters": {
         "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
-        "text": "To continue, join our sponsors below, then tap ✅ Check.",
+        "text": "={{ $('Settings').item.json.gate_text }}",
         "additionalFields": {
           "appendAttribution": false
         },
@@ -410,7 +458,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1260,
+        1500,
         780
       ],
       "credentials": {
@@ -433,7 +481,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1260,
+        1500,
         1000
       ],
       "credentials": {
@@ -461,7 +509,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1520,
+        1760,
         1000
       ],
       "credentials": {
@@ -490,7 +538,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        500,
+        740,
         40
       ],
       "credentials": {
@@ -531,7 +579,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        740,
+        980,
         40
       ]
     },
@@ -546,7 +594,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        980,
+        1220,
         -80
       ],
       "credentials": {
@@ -561,7 +609,7 @@
         "operation": "editMessageText",
         "chatId": "={{ $('Telegram Trigger').item.json.callback_query.message.chat.id }}",
         "messageId": "={{ $('Telegram Trigger').item.json.callback_query.message.message_id }}",
-        "text": "Thanks! Access is open, send your request again.",
+        "text": "={{ $('Settings').item.json.done_text }}",
         "additionalFields": {}
       },
       "id": "cde95e4d-0830-5602-a0b2-20805278ed68",
@@ -569,7 +617,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1260,
+        1500,
         -80
       ],
       "credentials": {
@@ -584,7 +632,7 @@
         "resource": "callback",
         "queryId": "={{ $('Telegram Trigger').item.json.callback_query.id }}",
         "additionalFields": {
-          "text": "Not all tasks are done yet. Join every sponsor, then tap Check.",
+          "text": "={{ $('Settings').item.json.not_done_alert }}",
           "show_alert": true
         }
       },
@@ -593,7 +641,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        980,
+        1220,
         160
       ],
       "credentials": {
@@ -605,7 +653,7 @@
     },
     {
       "parameters": {
-        "content": "## Monetize a Telegram bot built in n8n\n\nThis workflow adds two things to your bot:\n\n**Sponsor tasks.** Before answering, the bot asks MGRAM for tasks (join a channel, start a bot). The user completes them and taps Check. You earn for every confirmed action.\n\n**Reply Ads.** After your bot answers, MGRAM sends one short ad from your bot. You earn per 1,000 impressions.\n\n### Setup (5 minutes)\n1. Open @mgram in Telegram, connect your bot with its @BotFather token.\n2. In @mgram: your bot's stats > Settings > API access. Copy the key.\n3. In n8n create a **Header Auth** credential: Name `Authorization`, Value `Bearer YOUR_KEY`. Select it in the three MGRAM nodes.\n4. Select your Telegram credential in the Telegram nodes.\n5. Replace **Your bot's reply** with your own logic and activate the workflow.\n\nDocs: https://api.mgram.biz",
+        "content": "## Monetize a Telegram bot built in n8n\n\nThis workflow adds two things to your bot:\n\n**Sponsor tasks.** Before answering, the bot asks MGRAM for tasks (join a channel, start a bot). The user completes them and taps Check. You earn for every confirmed action.\n\n**Reply Ads.** After your bot answers, MGRAM sends one short ad from your bot. You earn per 1,000 impressions.\n\nTested on n8n 2.50.9.\n\n### Setup (5 minutes)\n1. Open @mgram in Telegram, connect your bot with its @BotFather token.\n2. In @mgram: your bot's stats > Settings > API access. Copy the key.\n3. In n8n create a **Header Auth** credential: Name `Authorization`, Value `Bearer YOUR_KEY`. Select it in the three MGRAM nodes.\n4. Select your Telegram credential in the Telegram nodes.\n5. Optional: change the texts and the number of tasks (1 to 3) in **Settings**.\n6. Replace **Your bot's reply** with your own logic and activate the workflow.\n\nDocs: https://api.mgram.biz",
         "height": 600,
         "width": 400,
         "color": 4
@@ -631,7 +679,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        440,
+        680,
         780
       ]
     },
@@ -647,13 +695,24 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1440,
+        1680,
         1160
       ]
     }
   ],
   "connections": {
     "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
       "main": [
         [
           {
