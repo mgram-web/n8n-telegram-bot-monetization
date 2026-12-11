@@ -1,0 +1,798 @@
+{
+  "name": "Monetize a Telegram bot with sponsor tasks and Reply Ads (MGRAM)",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "22be82c5-3e1a-5858-8245-6c98fd281076",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        320
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram bot"
+        }
+      },
+      "webhookId": "47550a4f-91d6-5f31-8eff-02748d10b0f8"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "e3be279f-a78a-5b02-974f-d0d3d137839f",
+                    "leftValue": "={{ $json.callback_query?.data ?? '' }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "mgram_check"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Check button"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c9d1704a-0263-5e50-ad9f-2ba07b758ba8",
+                    "leftValue": "={{ $json.message?.chat?.type ?? '' }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "private"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Private message"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renamedFallbackOutput": "Other updates"
+        }
+      },
+      "id": "c55e7cf8-5624-5eff-9504-d1c9366c39bc",
+      "name": "Route update",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        240,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.mgram.biz/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ user_id: $json.message.from.id, language_code: $json.message.from.language_code, first_name: $json.message.from.first_name, username: $json.message.from.username, is_premium: $json.message.from.is_premium === true, limit: 3 }) }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "d959af60-4565-5e1f-9b56-829364b0df03",
+      "name": "MGRAM: get tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        600
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "MGRAM API key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// MGRAM answers {ok, data: {skip, tasks: [{id, button_text, link, status}]}}.\n// skip === true (or an API error) means: no tasks for this user, let them through.\nconst data = $json.data || {};\nconst tasks = data.skip === false\n  ? (data.tasks || []).filter(t => t.status !== 'completed' && t.link).slice(0, 3)\n  : [];\nreturn { json: { count: tasks.length, tasks } };\n"
+      },
+      "id": "7c1cf231-4dc4-5b79-877e-759e535476fb",
+      "name": "Pending tasks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fa10d215-3395-532c-9b3f-8c39aac5611f",
+                    "leftValue": "={{ $json.count }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    },
+                    "rightValue": 1
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "1 task"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "71a42f6b-744b-5ae4-9461-5890d10b43e2",
+                    "leftValue": "={{ $json.count }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    },
+                    "rightValue": 2
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "2 tasks"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "14091609-fdac-532d-92d7-ec3c319137e4",
+                    "leftValue": "={{ $json.count }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "gte"
+                    },
+                    "rightValue": 3
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "3 tasks"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renamedFallbackOutput": "No tasks"
+        }
+      },
+      "id": "12cc1eb3-a25c-55f1-9029-9183e1628483",
+      "name": "Tasks to show",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        980,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "To continue, join our sponsors below, then tap ✅ Check.",
+        "additionalFields": {
+          "appendAttribution": false
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.tasks[0].button_text }}",
+                    "additionalFields": {
+                      "url": "={{ $json.tasks[0].link }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✅ Check",
+                    "additionalFields": {
+                      "callback_data": "mgram_check"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "cbcd3787-dfef-565e-8824-0a99aa46cbda",
+      "name": "Show 1 task",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        380
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "To continue, join our sponsors below, then tap ✅ Check.",
+        "additionalFields": {
+          "appendAttribution": false
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.tasks[0].button_text }}",
+                    "additionalFields": {
+                      "url": "={{ $json.tasks[0].link }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.tasks[1].button_text }}",
+                    "additionalFields": {
+                      "url": "={{ $json.tasks[1].link }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✅ Check",
+                    "additionalFields": {
+                      "callback_data": "mgram_check"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "f715c6b1-f5be-5ae8-9992-05919615222a",
+      "name": "Show 2 tasks",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        580
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "To continue, join our sponsors below, then tap ✅ Check.",
+        "additionalFields": {
+          "appendAttribution": false
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.tasks[0].button_text }}",
+                    "additionalFields": {
+                      "url": "={{ $json.tasks[0].link }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.tasks[1].button_text }}",
+                    "additionalFields": {
+                      "url": "={{ $json.tasks[1].link }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.tasks[2].button_text }}",
+                    "additionalFields": {
+                      "url": "={{ $json.tasks[2].link }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✅ Check",
+                    "additionalFields": {
+                      "callback_data": "mgram_check"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "0ebe35ff-e688-57b6-a57d-67e8159f0987",
+      "name": "Show 3 tasks",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        780
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "Your bot answers here. Replace this node with your own logic.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "bbc7fc6d-a379-5f5e-868b-150a21f36b4a",
+      "name": "Your bot's reply (replace me)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        1000
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.mgram.biz/reply-ads/show",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ user_id: $('Telegram Trigger').item.json.message.from.id, language_code: $('Telegram Trigger').item.json.message.from.language_code, first_name: $('Telegram Trigger').item.json.message.from.first_name, username: $('Telegram Trigger').item.json.message.from.username, is_premium: $('Telegram Trigger').item.json.message.from.is_premium === true }) }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "51ceddaf-cef2-506a-b1f7-3107384fd01a",
+      "name": "MGRAM: show Reply Ad",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        1000
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "MGRAM API key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.mgram.biz/tasks/check",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ user_id: $json.callback_query.from.id, language_code: $json.callback_query.from.language_code }) }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "b488c9da-b1d7-53bd-9b49-2819660b5e2f",
+      "name": "MGRAM: check tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        40
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "MGRAM API key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9a2168e4-e660-5208-803f-8a682db0d63c",
+              "leftValue": "={{ $json.data?.skip !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "553ce457-9be7-5969-b23e-543a5e9cd018",
+      "name": "All tasks done?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        740,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Telegram Trigger').item.json.callback_query.id }}",
+        "additionalFields": {}
+      },
+      "id": "db971611-a102-575a-a94a-7ac00c49ad36",
+      "name": "Answer: done",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        980,
+        -80
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "editMessageText",
+        "chatId": "={{ $('Telegram Trigger').item.json.callback_query.message.chat.id }}",
+        "messageId": "={{ $('Telegram Trigger').item.json.callback_query.message.message_id }}",
+        "text": "Thanks! Access is open, send your request again.",
+        "additionalFields": {}
+      },
+      "id": "cde95e4d-0830-5602-a0b2-20805278ed68",
+      "name": "Open access",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        -80
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Telegram Trigger').item.json.callback_query.id }}",
+        "additionalFields": {
+          "text": "Not all tasks are done yet. Join every sponsor, then tap Check.",
+          "show_alert": true
+        }
+      },
+      "id": "bc529505-a8c4-518f-abe1-99797ce7e70e",
+      "name": "Answer: not done",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        980,
+        160
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Monetize a Telegram bot built in n8n\n\nThis workflow adds two things to your bot:\n\n**Sponsor tasks.** Before answering, the bot asks MGRAM for tasks (join a channel, start a bot). The user completes them and taps Check. You earn for every confirmed action.\n\n**Reply Ads.** After your bot answers, MGRAM sends one short ad from your bot. You earn per 1,000 impressions.\n\n### Setup (5 minutes)\n1. Open @mgram in Telegram, connect your bot with its @BotFather token.\n2. In @mgram: your bot's stats > Settings > API access. Copy the key.\n3. In n8n create a **Header Auth** credential: Name `Authorization`, Value `Bearer YOUR_KEY`. Select it in the three MGRAM nodes.\n4. Select your Telegram credential in the Telegram nodes.\n5. Replace **Your bot's reply** with your own logic and activate the workflow.\n\nDocs: https://api.mgram.biz",
+        "height": 600,
+        "width": 400,
+        "color": 4
+      },
+      "id": "02579539-5884-59cf-a074-a1003ddd9770",
+      "name": "Note: Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Never blocks your bot\nThe MGRAM nodes continue on error. If the API is slow or down, **Pending tasks** returns no tasks and the user goes straight to your bot's reply. Tasks are shown in private chats only.",
+        "height": 200,
+        "width": 440,
+        "color": 7
+      },
+      "id": "0874a225-bd64-5c21-b985-cf4683a13286",
+      "name": "Note: Fail open",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        780
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Where to show ads\nCall **MGRAM: show Reply Ad** after a useful answer, not on payment or sign-up screens. MGRAM limits how often one person sees an ad, so you can call it after every answer.",
+        "height": 180,
+        "width": 400,
+        "color": 7
+      },
+      "id": "f8ef0698-5a7f-5988-961e-1f69f8c9ae07",
+      "name": "Note: Reply Ads",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        1160
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Route update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route update": {
+      "main": [
+        [
+          {
+            "node": "MGRAM: check tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MGRAM: get tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MGRAM: get tasks": {
+      "main": [
+        [
+          {
+            "node": "Pending tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pending tasks": {
+      "main": [
+        [
+          {
+            "node": "Tasks to show",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tasks to show": {
+      "main": [
+        [
+          {
+            "node": "Show 1 task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show 2 tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show 3 tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Your bot's reply (replace me)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your bot's reply (replace me)": {
+      "main": [
+        [
+          {
+            "node": "MGRAM: show Reply Ad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MGRAM: check tasks": {
+      "main": [
+        [
+          {
+            "node": "All tasks done?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All tasks done?": {
+      "main": [
+        [
+          {
+            "node": "Answer: done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer: not done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer: done": {
+      "main": [
+        [
+          {
+            "node": "Open access",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
